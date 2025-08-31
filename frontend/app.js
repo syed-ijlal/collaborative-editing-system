@@ -2,6 +2,7 @@
 let currentUser = null;
 let currentToken = null;
 let currentDocument = null;
+let currentView = 'documents'; // 'documents' or 'templates'
 let websocket = null;
 
 // API Base URL
@@ -166,7 +167,12 @@ function displayDocuments(documents) {
     documentsList.innerHTML = '';
 
     if (documents.length === 0) {
-        documentsList.innerHTML = '<p style="padding: 1rem; color: #666;">No documents yet. Create your first document!</p>';
+        documentsList.innerHTML = `
+            <div class="empty-state">
+                <h3>No documents yet</h3>
+                <p>Create your first document or use a template to get started!</p>
+            </div>
+        `;
         return;
     }
 
@@ -175,9 +181,19 @@ function displayDocuments(documents) {
         docElement.className = 'document-item';
         docElement.onclick = () => loadDocument(doc.id);
 
+        const isOwner = doc.owner === currentUser.username;
+        const permission = isOwner ? 'owner' : (doc.permission || 'read-only');
+
         docElement.innerHTML = `
             <h4>${doc.title}</h4>
             <p>${doc.content ? doc.content.substring(0, 50) + '...' : 'Empty document'}</p>
+            <div class="document-meta">
+                <span>Owner: ${doc.owner}</span>
+                <span class="permission-badge ${permission.replace('_', '-')}">${permission.replace('_', ' ').toUpperCase()}</span>
+            </div>
+            <div class="document-actions">
+                ${isOwner ? `<button onclick="event.stopPropagation(); deleteDocument(${doc.id})" class="btn btn-small" style="background: #e74c3c;">🗑️</button>` : ''}
+            </div>
         `;
 
         documentsList.appendChild(docElement);
@@ -212,6 +228,31 @@ async function loadDocument(id) {
 function displayDocument(document) {
     document.getElementById('document-title').textContent = document.title;
     document.getElementById('document-editor').value = document.content || '';
+
+    // Update document metadata
+    const isOwner = document.owner === currentUser.username;
+    const permission = isOwner ? 'owner' : (document.permission || 'read-only');
+
+    document.getElementById('document-owner').textContent = `Owner: ${document.owner}`;
+    const permissionBadge = document.getElementById('document-permission');
+    permissionBadge.textContent = permission.replace('_', ' ').toUpperCase();
+    permissionBadge.className = `permission-badge ${permission.replace('_', '-')}`;
+
+    // Enable/disable editor based on permissions
+    const editor = document.getElementById('document-editor');
+    const saveBtn = document.querySelector('.document-actions .btn-primary');
+
+    if (permission === 'read-only' && !isOwner) {
+        editor.disabled = true;
+        editor.style.backgroundColor = '#f5f5f5';
+        saveBtn.disabled = true;
+        saveBtn.style.opacity = '0.5';
+    } else {
+        editor.disabled = false;
+        editor.style.backgroundColor = '';
+        saveBtn.disabled = false;
+        saveBtn.style.opacity = '';
+    }
 }
 
 async function createDocument(event) {
@@ -273,6 +314,327 @@ async function saveDocument() {
     }
 }
 
+async function deleteDocument(id) {
+    if (!confirm('Are you sure you want to delete this document?')) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`${API_BASE}/api/documents/${id}`, {
+            method: 'DELETE',
+            headers: {
+                'Authorization': `Bearer ${currentToken}`,
+            },
+        });
+
+        if (response.ok) {
+            showMessage('Document deleted successfully!', 'success');
+            loadDocuments();
+            if (currentDocument && currentDocument.id === id) {
+                currentDocument = null;
+                document.getElementById('document-title').textContent = 'Select a document to start editing';
+                document.getElementById('document-editor').value = '';
+            }
+        } else {
+            showMessage('Failed to delete document.', 'error');
+        }
+    } catch (error) {
+        showMessage('Network error while deleting document.', 'error');
+    }
+}
+
+// Template Functions
+function showTemplates() {
+    currentView = 'templates';
+    document.getElementById('document-view').classList.add('hidden');
+    document.getElementById('templates-view').classList.remove('hidden');
+    loadTemplates();
+}
+
+function showDocumentView() {
+    currentView = 'documents';
+    document.getElementById('templates-view').classList.add('hidden');
+    document.getElementById('document-view').classList.remove('hidden');
+}
+
+async function loadTemplates() {
+    try {
+        const response = await fetch(`${API_BASE}/api/documents/templates`, {
+            headers: {
+                'Authorization': `Bearer ${currentToken}`,
+            },
+        });
+
+        if (response.ok) {
+            const templates = await response.json();
+            displayTemplates(templates);
+        } else {
+            showMessage('Failed to load templates.', 'error');
+        }
+    } catch (error) {
+        showMessage('Network error while loading templates.', 'error');
+    }
+}
+
+function displayTemplates(templates) {
+    const templatesGrid = document.getElementById('templates-grid');
+    templatesGrid.innerHTML = '';
+
+    if (templates.length === 0) {
+        templatesGrid.innerHTML = `
+            <div class="empty-state">
+                <h3>No templates available</h3>
+                <p>Templates will help you get started quickly with pre-formatted documents.</p>
+            </div>
+        `;
+        return;
+    }
+
+    templates.forEach(template => {
+        const templateElement = document.createElement('div');
+        templateElement.className = 'template-card';
+
+        templateElement.innerHTML = `
+            <h4>${template.name}</h4>
+            <p>${template.description}</p>
+            <span class="template-category">${template.category}</span>
+            <div class="template-actions">
+                <button onclick="useTemplate(${template.id})" class="btn btn-primary">Use Template</button>
+                <button onclick="previewTemplate(${template.id})" class="btn btn-secondary">Preview</button>
+            </div>
+        `;
+
+        templatesGrid.appendChild(templateElement);
+    });
+}
+
+async function useTemplate(templateId) {
+    const title = prompt('Enter document title:');
+    if (!title) return;
+
+    try {
+        const response = await fetch(`${API_BASE}/api/documents/templates/${templateId}/create-document`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${currentToken}`,
+            },
+            body: JSON.stringify({ title }),
+        });
+
+        if (response.ok) {
+            const newDoc = await response.json();
+            showMessage('Document created from template!', 'success');
+            showDocumentView();
+            loadDocuments();
+            loadDocument(newDoc.id);
+        } else {
+            showMessage('Failed to create document from template.', 'error');
+        }
+    } catch (error) {
+        showMessage('Network error while creating document.', 'error');
+    }
+}
+
+async function previewTemplate(templateId) {
+    try {
+        const response = await fetch(`${API_BASE}/api/documents/templates/${templateId}`, {
+            headers: {
+                'Authorization': `Bearer ${currentToken}`,
+            },
+        });
+
+        if (response.ok) {
+            const template = await response.json();
+            // Show preview modal
+            alert(`Template: ${template.name}\n\nDescription: ${template.description}\n\nContent Preview:\n${template.content.substring(0, 200)}...`);
+        } else {
+            showMessage('Failed to load template preview.', 'error');
+        }
+    } catch (error) {
+        showMessage('Network error while loading template.', 'error');
+    }
+}
+
+// Sharing Functions
+function showShareModal() {
+    if (!currentDocument) {
+        showMessage('No document selected.', 'error');
+        return;
+    }
+
+    document.getElementById('share-doc-title').textContent = currentDocument.title;
+    document.getElementById('export-doc-title').textContent = currentDocument.title;
+    document.getElementById('share-modal').classList.remove('hidden');
+    loadDocumentShares();
+}
+
+function hideShareModal() {
+    document.getElementById('share-modal').classList.add('hidden');
+}
+
+async function shareDocument(event) {
+    event.preventDefault();
+
+    const username = document.getElementById('share-username').value;
+    const permission = document.getElementById('share-permission').value;
+
+    try {
+        const response = await fetch(`${API_BASE}/api/documents/${currentDocument.id}/share`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${currentToken}`,
+            },
+            body: JSON.stringify({
+                sharedWithUser: username,
+                permission: permission
+            }),
+        });
+
+        if (response.ok) {
+            showMessage('Document shared successfully!', 'success');
+            document.getElementById('share-username').value = '';
+            loadDocumentShares();
+            loadDocuments(); // Refresh to show shared documents
+        } else {
+            showMessage('Failed to share document.', 'error');
+        }
+    } catch (error) {
+        showMessage('Network error while sharing document.', 'error');
+    }
+}
+
+async function loadDocumentShares() {
+    try {
+        const response = await fetch(`${API_BASE}/api/documents/${currentDocument.id}/shares`, {
+            headers: {
+                'Authorization': `Bearer ${currentToken}`,
+            },
+        });
+
+        if (response.ok) {
+            const shares = await response.json();
+            displayShares(shares);
+        } else {
+            showMessage('Failed to load shares.', 'error');
+        }
+    } catch (error) {
+        showMessage('Network error while loading shares.', 'error');
+    }
+}
+
+function displayShares(shares) {
+    const sharesList = document.getElementById('shares-list');
+    sharesList.innerHTML = '';
+
+    if (shares.length === 0) {
+        sharesList.innerHTML = '<p style="text-align: center; color: #666; padding: 1rem;">No shares yet</p>';
+        return;
+    }
+
+    shares.forEach(share => {
+        const shareElement = document.createElement('div');
+        shareElement.className = 'share-item';
+
+        shareElement.innerHTML = `
+            <div class="share-details">
+                <div class="share-user">${share.sharedWithUser}</div>
+                <div class="share-permission">${share.permission.replace('_', ' ')}</div>
+            </div>
+            <button onclick="revokeShare('${share.sharedWithUser}')" class="revoke-btn">Revoke</button>
+        `;
+
+        sharesList.appendChild(shareElement);
+    });
+}
+
+async function revokeShare(username) {
+    if (!confirm(`Are you sure you want to revoke access for ${username}?`)) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`${API_BASE}/api/documents/${currentDocument.id}/share/${username}`, {
+            method: 'DELETE',
+            headers: {
+                'Authorization': `Bearer ${currentToken}`,
+            },
+        });
+
+        if (response.ok) {
+            showMessage('Share revoked successfully!', 'success');
+            loadDocumentShares();
+            loadDocuments();
+        } else {
+            showMessage('Failed to revoke share.', 'error');
+        }
+    } catch (error) {
+        showMessage('Network error while revoking share.', 'error');
+    }
+}
+
+// Export Functions
+function showExportModal() {
+    if (!currentDocument) {
+        showMessage('No document selected.', 'error');
+        return;
+    }
+
+    document.getElementById('export-modal').classList.remove('hidden');
+}
+
+function hideExportModal() {
+    document.getElementById('export-modal').classList.add('hidden');
+}
+
+async function exportDocument(format) {
+    if (!currentDocument) {
+        showMessage('No document selected.', 'error');
+        return;
+    }
+
+    try {
+        const response = await fetch(`${API_BASE}/api/documents/${currentDocument.id}/export/${format}`, {
+            headers: {
+                'Authorization': `Bearer ${currentToken}`,
+            },
+        });
+
+        if (response.ok) {
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = `${currentDocument.title}.${format}`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+
+            showMessage(`Document exported as ${format.toUpperCase()}!`, 'success');
+            hideExportModal();
+        } else {
+            showMessage('Failed to export document.', 'error');
+        }
+    } catch (error) {
+        showMessage('Network error while exporting document.', 'error');
+    }
+}
+
+// Modal Functions
+function showCreateDocument() {
+    document.getElementById('create-modal').classList.remove('hidden');
+    document.getElementById('doc-title').focus();
+}
+
+function hideCreateModal() {
+    document.getElementById('create-modal').classList.add('hidden');
+    document.getElementById('doc-title').value = '';
+    document.getElementById('doc-content').value = '';
+}
+
 async function showVersionHistory() {
     if (!currentDocument) {
         showMessage('No document selected.', 'error');
@@ -321,18 +683,6 @@ function displayVersionHistory(versions) {
 
         versionList.appendChild(versionElement);
     });
-}
-
-// Modal Functions
-function showCreateDocument() {
-    document.getElementById('create-modal').classList.remove('hidden');
-    document.getElementById('doc-title').focus();
-}
-
-function hideCreateModal() {
-    document.getElementById('create-modal').classList.add('hidden');
-    document.getElementById('doc-title').value = '';
-    document.getElementById('doc-content').value = '';
 }
 
 function hideHistoryModal() {

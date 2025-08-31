@@ -73,7 +73,10 @@
             <div class="sidebar">
                 <div class="sidebar-header">
                     <h3>My Documents</h3>
-                    <button onclick="showCreateDocument()" class="btn btn-small">+ New</button>
+                    <div class="sidebar-actions">
+                        <button onclick="showCreateDocument()" class="btn btn-small">+ New</button>
+                        <button onclick="showTemplates()" class="btn btn-small">📋 Templates</button>
+                    </div>
                 </div>
                 <div id="documents-list" class="documents-list">
                     <!-- Documents will be loaded here -->
@@ -83,14 +86,32 @@
             <div class="main-content">
                 <div id="document-view" class="document-view">
                     <div class="document-header">
-                        <h2 id="document-title">Select a document to start editing</h2>
+                        <div class="document-info">
+                            <h2 id="document-title">Select a document to start editing</h2>
+                            <div id="document-meta" class="document-meta">
+                                <span id="document-owner"></span>
+                                <span id="document-permission" class="permission-badge"></span>
+                            </div>
+                        </div>
                         <div class="document-actions">
-                            <button onclick="saveDocument()" class="btn btn-primary">Save</button>
-                            <button onclick="showVersionHistory()" class="btn btn-secondary">History</button>
+                            <button onclick="showShareModal()" class="btn btn-secondary">🔗 Share</button>
+                            <button onclick="showExportModal()" class="btn btn-secondary">📤 Export</button>
+                            <button onclick="saveDocument()" class="btn btn-primary">💾 Save</button>
                         </div>
                     </div>
                     <div class="editor-container">
                         <textarea id="document-editor" placeholder="Start writing your document..."></textarea>
+                    </div>
+                </div>
+
+                <!-- Templates View -->
+                <div id="templates-view" class="templates-view hidden">
+                    <div class="templates-header">
+                        <h2>Document Templates</h2>
+                        <button onclick="showDocumentView()" class="btn btn-secondary">← Back to Documents</button>
+                    </div>
+                    <div class="templates-grid" id="templates-grid">
+                        <!-- Templates will be loaded here -->
                     </div>
                 </div>
 
@@ -104,14 +125,83 @@
                                 <input type="text" id="doc-title" required>
                             </div>
                             <div class="form-group">
-                                <label for="doc-content">Initial Content:</label>
-                                <textarea id="doc-content" rows="5"></textarea>
+                                <label for="doc-content">Initial Content (optional):</label>
+                                <textarea id="doc-content" rows="5" placeholder="Leave empty to start with a blank document"></textarea>
                             </div>
                             <div class="modal-actions">
                                 <button type="button" onclick="hideCreateModal()" class="btn btn-secondary">Cancel</button>
                                 <button type="submit" class="btn btn-primary">Create</button>
                             </div>
                         </form>
+                    </div>
+                </div>
+
+                <!-- Share Document Modal -->
+                <div id="share-modal" class="modal hidden">
+                    <div class="modal-content">
+                        <h3>Share Document</h3>
+                        <div class="share-info">
+                            <p><strong>Document:</strong> <span id="share-doc-title"></span></p>
+                        </div>
+                        <form onsubmit="shareDocument(event)">
+                            <div class="form-group">
+                                <label for="share-username">Share with User:</label>
+                                <input type="text" id="share-username" required placeholder="Enter username">
+                            </div>
+                            <div class="form-group">
+                                <label for="share-permission">Permission Level:</label>
+                                <select id="share-permission" required>
+                                    <option value="READ_ONLY">Read Only</option>
+                                    <option value="READ_WRITE">Read & Write</option>
+                                </select>
+                            </div>
+                            <div class="modal-actions">
+                                <button type="button" onclick="hideShareModal()" class="btn btn-secondary">Cancel</button>
+                                <button type="submit" class="btn btn-primary">Share Document</button>
+                            </div>
+                        </form>
+                        <div class="current-shares">
+                            <h4>Current Shares</h4>
+                            <div id="shares-list" class="shares-list">
+                                <!-- Current shares will be loaded here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Export Document Modal -->
+                <div id="export-modal" class="modal hidden">
+                    <div class="modal-content">
+                        <h3>Export Document</h3>
+                        <div class="export-info">
+                            <p><strong>Document:</strong> <span id="export-doc-title"></span></p>
+                        </div>
+                        <div class="export-options">
+                            <div class="export-format" onclick="exportDocument('txt')">
+                                <div class="format-icon">📄</div>
+                                <div class="format-details">
+                                    <h4>Plain Text (.txt)</h4>
+                                    <p>Simple text format with basic formatting</p>
+                                </div>
+                            </div>
+                            <div class="export-format" onclick="exportDocument('html')">
+                                <div class="format-icon">🌐</div>
+                                <div class="format-details">
+                                    <h4>HTML (.html)</h4>
+                                    <p>Web page with styling and formatting</p>
+                                </div>
+                            </div>
+                            <div class="export-format" onclick="exportDocument('json')">
+                                <div class="format-icon">📊</div>
+                                <div class="format-details">
+                                    <h4>JSON (.json)</h4>
+                                    <p>Structured data format</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-actions">
+                            <button onclick="hideExportModal()" class="btn btn-secondary">Close</button>
+                        </div>
                     </div>
                 </div>
 
