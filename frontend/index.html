@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Collaborative Document Editor</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📝 Collaborative Document Editor</h1>
+            <div id="user-info" class="user-info">
+                <span id="username-display"></span>
+                <button id="logout-btn" onclick="logout()">Logout</button>
+            </div>
+        </header>
+
+        <!-- Login/Register Section -->
+        <div id="auth-section" class="auth-section">
+            <div class="auth-tabs">
+                <button id="login-tab" class="tab active" onclick="showLogin()">Login</button>
+                <button id="register-tab" class="tab" onclick="showRegister()">Register</button>
+            </div>
+
+            <!-- Login Form -->
+            <div id="login-form" class="form-container">
+                <h2>Login</h2>
+                <form onsubmit="handleLogin(event)">
+                    <div class="form-group">
+                        <label for="login-username">Username:</label>
+                        <input type="text" id="login-username" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="login-password">Password:</label>
+                        <input type="password" id="login-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Login</button>
+                </form>
+            </div>
+
+            <!-- Register Form -->
+            <div id="register-form" class="form-container hidden">
+                <h2>Register</h2>
+                <form onsubmit="handleRegister(event)">
+                    <div class="form-group">
+                        <label for="reg-username">Username:</label>
+                        <input type="text" id="reg-username" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-email">Email:</label>
+                        <input type="email" id="reg-email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-firstname">First Name:</label>
+                        <input type="text" id="reg-firstname" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-lastname">Last Name:</label>
+                        <input type="text" id="reg-lastname" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-password">Password:</label>
+                        <input type="password" id="reg-password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Register</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Main Application -->
+        <div id="app-section" class="app-section hidden">
+            <div class="sidebar">
+                <div class="sidebar-header">
+                    <h3>My Documents</h3>
+                    <button onclick="showCreateDocument()" class="btn btn-small">+ New</button>
+                </div>
+                <div id="documents-list" class="documents-list">
+                    <!-- Documents will be loaded here -->
+                </div>
+            </div>
+
+            <div class="main-content">
+                <div id="document-view" class="document-view">
+                    <div class="document-header">
+                        <h2 id="document-title">Select a document to start editing</h2>
+                        <div class="document-actions">
+                            <button onclick="saveDocument()" class="btn btn-primary">Save</button>
+                            <button onclick="showVersionHistory()" class="btn btn-secondary">History</button>
+                        </div>
+                    </div>
+                    <div class="editor-container">
+                        <textarea id="document-editor" placeholder="Start writing your document..."></textarea>
+                    </div>
+                </div>
+
+                <!-- Create Document Modal -->
+                <div id="create-modal" class="modal hidden">
+                    <div class="modal-content">
+                        <h3>Create New Document</h3>
+                        <form onsubmit="createDocument(event)">
+                            <div class="form-group">
+                                <label for="doc-title">Document Title:</label>
+                                <input type="text" id="doc-title" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="doc-content">Initial Content:</label>
+                                <textarea id="doc-content" rows="5"></textarea>
+                            </div>
+                            <div class="modal-actions">
+                                <button type="button" onclick="hideCreateModal()" class="btn btn-secondary">Cancel</button>
+                                <button type="submit" class="btn btn-primary">Create</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Version History Modal -->
+                <div id="history-modal" class="modal hidden">
+                    <div class="modal-content">
+                        <h3>Version History</h3>
+                        <div id="version-list" class="version-list">
+                            <!-- Version history will be loaded here -->
+                        </div>
+                        <div class="modal-actions">
+                            <button onclick="hideHistoryModal()" class="btn btn-secondary">Close</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Status Messages -->
+        <div id="status-message" class="status-message hidden"></div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
