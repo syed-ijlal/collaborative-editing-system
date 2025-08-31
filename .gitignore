@@ -1,0 +1,74 @@
+# Java and Maven
+*.class
+*.jar
+*.war
+*.ear
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+# Spring Boot
+*.log
+*.log.*
+spring.log
+spring-boot.log
+*.pid
+*.hprof
+*.prof
+*.jfr
+*.trc
+*.dmp
+*.lock
+application*.properties  # Sensitive configuration files
+application*.yml
+
+# IDEs
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
+*.sublime-project
+*.sublime-workspace
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+
+# General
+*.tmp
+*.bak
+*.swp
+*~
+.env
+*.env.*
+secrets/
+logs/
+
+# Build and test artifacts
+build/
+out/
+target/*
+test-output/
+coverage/
+
+# Microservices-specific
+*.local
+config/local/
+*.key
+*.pem
+*.crt
+*.cert
+*.keystore
+*.truststore
