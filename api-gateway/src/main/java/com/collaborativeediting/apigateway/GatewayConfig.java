@@ -18,12 +18,16 @@ public class GatewayConfig {
     public RouteLocator customRouteLocator(RouteLocatorBuilder builder) {
         return builder.routes()
             .route("auth-service", r -> r.path("/api/auth/**")
+                .filters(f -> f.preserveHostHeader())
                 .uri("http://localhost:8081"))
             .route("user-service", r -> r.path("/api/users/**")
+                .filters(f -> f.preserveHostHeader())
                 .uri("http://localhost:8081"))
             .route("document-service", r -> r.path("/api/documents/**")
+                .filters(f -> f.preserveHostHeader())
                 .uri("http://localhost:8082"))
             .route("version-service", r -> r.path("/api/versions/**")
+                .filters(f -> f.preserveHostHeader())
                 .uri("http://localhost:8083"))
             .build();
     }

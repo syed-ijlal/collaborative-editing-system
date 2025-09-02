@@ -5,6 +5,7 @@ import io.jsonwebtoken.Jwts;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.MediaType;
 
 import java.util.List;
 import java.util.Optional;
@@ -23,7 +24,9 @@ public class DocumentController {
     public ResponseEntity<Document> createDocument(@RequestBody CreateDocumentRequest request, @RequestHeader("Authorization") String token) {
         String owner = extractOwnerFromToken(token);
         Document document = documentService.createDocument(request.getTitle(), request.getContent(), owner);
-        return ResponseEntity.ok(document);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(document);
     }
 
     @GetMapping("/{id}")
@@ -35,21 +38,28 @@ public class DocumentController {
         }
 
         Optional<Document> document = documentService.getDocument(id);
-        return document.map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+        return document.map(doc -> ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(doc))
+                .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping
     public ResponseEntity<List<Document>> getDocuments(@RequestHeader("Authorization") String token) {
         String username = extractOwnerFromToken(token);
         List<Document> documents = documentService.getAllAccessibleDocuments(username);
-        return ResponseEntity.ok(documents);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(documents);
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<Document> updateDocument(@PathVariable Long id, @RequestBody UpdateDocumentRequest request, @RequestHeader("Authorization") String token) {
         String username = extractOwnerFromToken(token);
         Document document = documentService.updateDocument(id, request.getContent(), username);
-        return ResponseEntity.ok(document);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(document);
     }
 
     @DeleteMapping("/{id}")

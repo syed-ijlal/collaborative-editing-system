@@ -1,4 +1,4 @@
-#!/bin/bash
+  #!/bin/bash
 
 # Collaborative Editing System - Comprehensive Demo Script
 # This script demonstrates all features of the collaborative editing system

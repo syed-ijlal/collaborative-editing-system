@@ -163,6 +163,7 @@ async function loadDocuments() {
 }
 
 function displayDocuments(documents) {
+    console.log('Displaying documents:', documents.length);
     const documentsList = document.getElementById('documents-list');
     documentsList.innerHTML = '';
 
@@ -177,12 +178,19 @@ function displayDocuments(documents) {
     }
 
     documents.forEach(doc => {
+        console.log('Creating document item for:', doc.id, doc.title);
         const docElement = document.createElement('div');
         docElement.className = 'document-item';
-        docElement.onclick = () => loadDocument(doc.id);
+        docElement.setAttribute('data-doc-id', doc.id);
+        docElement.onclick = () => {
+            console.log('Document clicked:', doc.id);
+            loadDocument(doc.id);
+        };
 
         const isOwner = doc.owner === currentUser.username;
-        const permission = isOwner ? 'owner' : (doc.permission || 'read-only');
+        // For the sidebar, we'll show owner for owned documents and assume read-write for shared ones
+        // The actual permission will be determined when the document is loaded
+        const permission = isOwner ? 'owner' : 'read-write';
 
         docElement.innerHTML = `
             <h4>${doc.title}</h4>
@@ -201,6 +209,10 @@ function displayDocuments(documents) {
 }
 
 async function loadDocument(id) {
+    console.log('Loading document with ID:', id);
+    console.log('Current token exists:', !!currentToken);
+    console.log('Current user exists:', !!currentUser);
+
     try {
         const response = await fetch(`${API_BASE}/api/documents/${id}`, {
             headers: {
@@ -208,41 +220,94 @@ async function loadDocument(id) {
             },
         });
 
+        console.log('Load document response status:', response.status);
+
         if (response.ok) {
-            currentDocument = await response.json();
+            const documentData = await response.json();
+            console.log('Document data received:', documentData);
+
+            // Fetch user permission for this document
+            const permissionResponse = await fetch(`${API_BASE}/api/documents/${id}/permission`, {
+                headers: {
+                    'Authorization': `Bearer ${currentToken}`,
+                },
+            });
+
+            let userPermission = 'read-only'; // default
+            if (permissionResponse.ok) {
+                userPermission = await permissionResponse.text();
+                userPermission = userPermission.replace(/"/g, '').trim(); // Remove quotes and trim whitespace
+                // Convert backend enum format to frontend format
+                if (userPermission === 'READ_WRITE' || userPermission === 'WRITE') {
+                    userPermission = 'read-write';
+                } else if (userPermission === 'READ_ONLY') {
+                    userPermission = 'read-only';
+                }
+            }
+
+            // Add permission to document data
+            documentData.userPermission = userPermission;
+            currentDocument = documentData;
             displayDocument(currentDocument);
 
             // Update active document in sidebar
             document.querySelectorAll('.document-item').forEach(item => {
                 item.classList.remove('active');
             });
-            event.target.closest('.document-item').classList.add('active');
+            // Find the document item that was clicked and mark it as active
+            const activeElement = document.querySelector(`.document-item[data-doc-id="${id}"]`);
+            if (activeElement) {
+                activeElement.classList.add('active');
+                console.log('Marked document as active');
+            } else {
+                console.log('Could not find active element for document ID:', id);
+            }
         } else {
+            const errorText = await response.text();
+            console.error('Failed to load document. Response:', errorText);
             showMessage('Failed to load document.', 'error');
         }
     } catch (error) {
+        console.error('Network error while loading document:', error);
         showMessage('Network error while loading document.', 'error');
     }
 }
 
-function displayDocument(document) {
-    document.getElementById('document-title').textContent = document.title;
-    document.getElementById('document-editor').value = document.content || '';
+function displayDocument(doc) {
+    console.log('Displaying document:', doc.id, doc.title, 'Content length:', doc.content ? doc.content.length : 0);
+
+    // Clear the editor first
+    const editor = document.getElementById('document-editor');
+    editor.value = '';
+
+    // Update document title
+    document.getElementById('document-title').textContent = doc.title;
+
+    // Update document content
+    editor.value = doc.content || '';
+    console.log('Editor content set to:', editor.value);
 
     // Update document metadata
-    const isOwner = document.owner === currentUser.username;
-    const permission = isOwner ? 'owner' : (document.permission || 'read-only');
+    const isOwner = doc.owner === currentUser.username;
+    const permission = isOwner ? 'owner' : (doc.userPermission || 'read-only');
 
-    document.getElementById('document-owner').textContent = `Owner: ${document.owner}`;
+    document.getElementById('document-owner').textContent = `Owner: ${doc.owner}`;
     const permissionBadge = document.getElementById('document-permission');
     permissionBadge.textContent = permission.replace('_', ' ').toUpperCase();
     permissionBadge.className = `permission-badge ${permission.replace('_', '-')}`;
 
     // Enable/disable editor based on permissions
-    const editor = document.getElementById('document-editor');
     const saveBtn = document.querySelector('.document-actions .btn-primary');
 
-    if (permission === 'read-only' && !isOwner) {
+    // Allow editing if user is owner or has read-write permission
+    const canEdit = isOwner ||
+                   permission === 'read-write' ||
+                   permission === 'READ_WRITE' ||
+                   permission === 'read_write' ||
+                   permission === 'WRITE' ||
+                   permission.toLowerCase() === 'write';
+
+    if (!canEdit) {
         editor.disabled = true;
         editor.style.backgroundColor = '#f5f5f5';
         saveBtn.disabled = true;
@@ -253,6 +318,8 @@ function displayDocument(document) {
         saveBtn.disabled = false;
         saveBtn.style.opacity = '';
     }
+
+    console.log('Document display completed');
 }
 
 async function createDocument(event) {
